@@ -341,6 +341,7 @@
       const tinyCtx = tiny.getContext("2d");
       const sharp = document.createElement("canvas");  // full frame with feathered top/bottom edges
       const sharpCtx = sharp.getContext("2d");
+      let backdropSrc = null;                          // image the blurred backdrop was built from
 
       function draw(img) {
         const cw = canvas.width, ch = canvas.height;
@@ -360,14 +361,20 @@
         const w = cw, h = ih * scale;
         const y = (ch - h) / 2;
 
-        // ...and a blurred, darkened, enlarged copy fills the space above and below.
+        // ...and a blurred, darkened, enlarged copy of the FIRST frame fills the space
+        // above and below. It stays the same while scrolling; only the sharp frame animates.
         // Blur = shrink to a tiny canvas, then stretch back up with smoothing
         // (works in every browser, unlike ctx.filter on older iOS Safari).
-        tiny.width = 24;
-        tiny.height = Math.round(24 * ch / cw);
-        const bScale = Math.max(tiny.width / iw, tiny.height / ih) * 1.15;
-        const bw = iw * bScale, bh = ih * bScale;
-        tinyCtx.drawImage(img, (tiny.width - bw) / 2, (tiny.height - bh) / 2, bw, bh);
+        const bgImg = images[0].complete && images[0].naturalWidth ? images[0] : img;
+        const tinyH = Math.round(24 * ch / cw);
+        if (bgImg !== backdropSrc || tiny.height !== tinyH) {
+          tiny.width = 24;
+          tiny.height = tinyH;
+          const bScale = Math.max(tiny.width / iw, tiny.height / ih) * 1.15;
+          const bw = iw * bScale, bh = ih * bScale;
+          tinyCtx.drawImage(bgImg, (tiny.width - bw) / 2, (tiny.height - bh) / 2, bw, bh);
+          backdropSrc = bgImg;
+        }
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
         ctx.drawImage(tiny, 0, 0, cw, ch);
