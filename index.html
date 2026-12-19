@@ -380,6 +380,14 @@
         ctx.drawImage(tiny, 0, 0, cw, ch);
         ctx.fillStyle = "rgba(5,5,5,.6)";
         ctx.fillRect(0, 0, cw, ch);
+        // Below the frame, fade the backdrop to the page background so the hero
+        // runs seamlessly into the black sections that follow.
+        const fadeTop = y + h * 0.85;
+        const toBlack = ctx.createLinearGradient(0, fadeTop, 0, ch);
+        toBlack.addColorStop(0, "rgba(5,5,5,0)");
+        toBlack.addColorStop(0.75, "rgba(5,5,5,1)");
+        ctx.fillStyle = toBlack;
+        ctx.fillRect(0, fadeTop, cw, ch - fadeTop);
 
         // Sharp frame with its top and bottom edges faded out, so it blends into the backdrop.
         sharp.width = Math.round(w);
