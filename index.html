@@ -43,6 +43,10 @@
 
     /* ---------- Scroll animation ---------- */
     .scrolly { position: relative; height: 500vh; }
+    /* Phones / portrait screens: shorter scroll so the animation finishes sooner */
+    @media (orientation: portrait) {
+      .scrolly { height: 225vh; }
+    }
     .stage {
       position: sticky; top: 0; height: 100vh; height: 100svh;
       overflow: hidden;
@@ -332,16 +336,58 @@
         render();
       }
 
+      // Offscreen canvases for the portrait layout (reused between frames).
+      const tiny = document.createElement("canvas");   // downscaled frame -> blur when stretched
+      const tinyCtx = tiny.getContext("2d");
+      const sharp = document.createElement("canvas");  // full frame with feathered top/bottom edges
+      const sharpCtx = sharp.getContext("2d");
+
       function draw(img) {
         const cw = canvas.width, ch = canvas.height;
         const iw = img.naturalWidth, ih = img.naturalHeight;
-        // Cover on landscape screens; contain on portrait so the whole truck stays visible.
         const portrait = cw / ch < 1;
-        const scale = portrait ? Math.min(cw / iw, ch / ih) : Math.max(cw / iw, ch / ih);
-        const w = iw * scale, h = ih * scale;
-        ctx.fillStyle = "#050505";
+
+        if (!portrait) {
+          // Landscape: the frame covers the whole screen.
+          const scale = Math.max(cw / iw, ch / ih);
+          const w = iw * scale, h = ih * scale;
+          ctx.drawImage(img, (cw - w) / 2, (ch - h) / 2, w, h);
+          return;
+        }
+
+        // Portrait: whole frame fits the width, so the truck stays visible...
+        const scale = cw / iw;
+        const w = cw, h = ih * scale;
+        const y = (ch - h) / 2;
+
+        // ...and a blurred, darkened, enlarged copy fills the space above and below.
+        // Blur = shrink to a tiny canvas, then stretch back up with smoothing
+        // (works in every browser, unlike ctx.filter on older iOS Safari).
+        tiny.width = 24;
+        tiny.height = Math.round(24 * ch / cw);
+        const bScale = Math.max(tiny.width / iw, tiny.height / ih) * 1.15;
+        const bw = iw * bScale, bh = ih * bScale;
+        tinyCtx.drawImage(img, (tiny.width - bw) / 2, (tiny.height - bh) / 2, bw, bh);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(tiny, 0, 0, cw, ch);
+        ctx.fillStyle = "rgba(5,5,5,.6)";
         ctx.fillRect(0, 0, cw, ch);
-        ctx.drawImage(img, (cw - w) / 2, (ch - h) / 2, w, h);
+
+        // Sharp frame with its top and bottom edges faded out, so it blends into the backdrop.
+        sharp.width = Math.round(w);
+        sharp.height = Math.round(h);
+        sharpCtx.drawImage(img, 0, 0, sharp.width, sharp.height);
+        sharpCtx.globalCompositeOperation = "destination-in";
+        const fade = sharpCtx.createLinearGradient(0, 0, 0, sharp.height);
+        fade.addColorStop(0, "rgba(0,0,0,0)");
+        fade.addColorStop(0.18, "rgba(0,0,0,1)");
+        fade.addColorStop(0.8, "rgba(0,0,0,1)");
+        fade.addColorStop(1, "rgba(0,0,0,0)");
+        sharpCtx.fillStyle = fade;
+        sharpCtx.fillRect(0, 0, sharp.width, sharp.height);
+        sharpCtx.globalCompositeOperation = "source-over";
+        ctx.drawImage(sharp, 0, y, w, h);
       }
 
       function render() {
